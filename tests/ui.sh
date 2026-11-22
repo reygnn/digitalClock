@@ -45,10 +45,10 @@ SISTERS_LOG=$CK_DIR/build/ui-sisters.log
 : >"$SISTERS_LOG"
 SHOT=$SMOKE_DIR/ui.png
 ERR_SHOT=$CK_DIR/build/ui-last.png
-BG=aaaaaa      # mwc's default background, IRIX Base: the frame without the keyboard
-SEL=c6c1aa     # activeBackground: the frame with the keyboard
-INK=000000     # the digits on Motif's default background
-DIM=3c3c3c     # the date: dimmed towards the ink as far as WCAG AA's 4.5:1 allows
+BG=c4c4c4      # mtk's default face, mwc's client palette: the frame without the keyboard
+SEL=2e5a8c     # activeBackground: the frame with the keyboard
+INK=000000     # the digits on the default face
+DIM=4e4e4e     # the date: dimmed towards the ink as far as WCAG AA's 4.5:1 allows
 IN=$((3 + 6 + 2))       # frame, padding, the field's bevel
 
 mkdir -p "$XDG_CONFIG_HOME/mwc"
@@ -220,40 +220,6 @@ check "it has the focus" "[ \"\$(get digitalClock kbfocus)\" = 1 ]"
 quit_clock
 echo "ok: and it quits"
 
-# ---- contrast ----------------------------------------------------------------------------
-
-# On a mid-tone such as Motif's old focused blue Motif picks white text, as mwc does
-# for its titles: the digits are white and nothing in the field is black. White has
-# less than 4.5:1 there, so the date can't be dimmed and is white too.
-MID=7387ad     # Motif's old focused blue, at 55 %
-MWC_INACTIVE="#$MID" CLOCK_FORMAT=%H:%M start_clock
-for ((i = 0; i < 30; i++)); do
-	shoot && n=$(time_ink ffffff 6) &&
-		black=$(count $((X0 + IN)) $((Y0 + IN)) $((CW - 2 * IN)) $((CH - 2 * IN)) $INK) &&
-		date=$(strip ffffff $DATE_TOL) &&
-		[ "${n:-0}" -gt 50 ] && [ "$black" = 0 ] && [ "${date:-0}" -gt 8 ] && break
-	sleep 0.1
-done
-[ "${n:-0}" -gt 50 ] && [ "$black" = 0 ] && [ "${date:-0}" -gt 8 ] ||
-	{ cp "$SHOT" "$ERR_SHOT" 2>/dev/null
-	  fail "on $MID: $n white, $black black, $date white date pixels"; }
-echo "ok: white digits and date on $MID, as Motif picks"
-do_input move $((X0 + CW / 2)) $((Y0 + CH / 2))
-do_input click left
-check "it has the focus" "[ \"\$(get digitalClock kbfocus)\" = 1 ]"
-quit_clock
-
-# rgb: takes hex digits only, as mwc does: a sign is no colour, and the default
-# stays, as in mwc's frames.
-MWC_INACTIVE=rgb:-1/0/0 start_clock
-frame_is "rgb:-1/0/0 is no colour" $BG
-do_input move $((X0 + CW / 2)) $((Y0 + CH / 2))
-do_input click left
-check "it has the focus" "[ \"\$(get digitalClock kbfocus)\" = 1 ]"
-quit_clock
-
-# ---- the mwmrc ---------------------------------------------------------------------------
-
 MWMRC=$XDG_CONFIG_HOME/mwc/mwmrc
 cp "$MWMRC" "$SMOKE_DIR/mwmrc.saved"
 restore_mwmrc() { cp "$SMOKE_DIR/mwmrc.saved" "$MWMRC"; }
@@ -263,9 +229,50 @@ focus_clock() {
 	check "it has the focus" "[ \"\$(get digitalClock kbfocus)\" = 1 ]"
 }
 
-# The text in Mwm*foreground, as mwc's titles, not black.
+# ---- contrast ----------------------------------------------------------------------------
+
+# On a mid-tone face such as Motif's old focused blue mtk takes the better of black
+# and white, black at 5.6:1 where Motif would pick white at 3.7:1: the digits are
+# black, nothing in the field is white, and the date is dimmed.
+MID=7387ad     # Motif's old focused blue, at 55 %
+echo "Mwm*basicBackground: #$MID" >>"$MWMRC"
+CLOCK_FORMAT=%H:%M start_clock
+for ((i = 0; i < 30; i++)); do
+	shoot && n=$(time_ink $INK 6) &&
+		white=$(count $((X0 + IN)) $((Y0 + IN)) $((CW - 2 * IN)) $((CH - 2 * IN)) ffffff) &&
+		[ "${n:-0}" -gt 50 ] && [ "$white" = 0 ] && break
+	sleep 0.1
+done
+[ "${n:-0}" -gt 50 ] && [ "$white" = 0 ] ||
+	{ cp "$SHOT" "$ERR_SHOT" 2>/dev/null
+	  fail "on $MID: $n black, $white white pixels"; }
+echo "ok: black digits on $MID, where Motif would pick white"
+focus_clock
+quit_clock
+restore_mwmrc
+
+# rgb: takes hex digits only, as mwc does: a sign is no colour, and the default
+# stays.
+echo 'Mwm*basicBackground: rgb:-1/0/0' >>"$MWMRC"
+start_clock
+frame_is "rgb:-1/0/0 is no colour" $BG
+focus_clock
+quit_clock
+restore_mwmrc
+
+# The frames' colours are mwc's alone: they leave the clock's face as it is.
+printf 'Mwm*background: #102030\nMwm*foreground: #ffffff\n' >>"$MWMRC"
+MWC_INACTIVE='#405060' start_clock
+frame_is "Mwm*background and MWC_INACTIVE leave the face" $BG
+focus_clock
+quit_clock
+restore_mwmrc
+
+# ---- the mwmrc ---------------------------------------------------------------------------
+
+# The text in Mwm*textForeground, the client palette's, not black.
 FG=800000
-echo "Mwm*foreground: #$FG" >>"$MWMRC"
+echo "Mwm*textForeground: #$FG" >>"$MWMRC"
 start_clock
 for ((i = 0; i < 30; i++)); do
 	shoot && n=$(count $((X0 + IN)) $((Y0 + IN)) $((CW - 2 * IN)) $((CH - 2 * IN)) $FG 6) &&
@@ -273,8 +280,8 @@ for ((i = 0; i < 30; i++)); do
 	sleep 0.1
 done
 [ "${n:-0}" -gt 50 ] ||
-	{ cp "$SHOT" "$ERR_SHOT" 2>/dev/null; fail "Mwm*foreground: $n pixels in $FG"; }
-echo "ok: the digits in Mwm*foreground"
+	{ cp "$SHOT" "$ERR_SHOT" 2>/dev/null; fail "Mwm*textForeground: $n pixels in $FG"; }
+echo "ok: the digits in Mwm*textForeground"
 focus_clock
 quit_clock
 restore_mwmrc

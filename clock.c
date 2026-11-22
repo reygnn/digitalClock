@@ -7,10 +7,10 @@
  * its digits as high as the field allows, the date below it in the font of the
  * sister tools' labels, dimmed. The font is fixed, DejaVu Sans 10, as in
  * pulseControl, deskControl and osDisplay, so the window is as high as theirs and
- * the four line up in mwc's dock. Its colours are mwc's: MWC_INACTIVE /
- * MWC_ACTIVE from the environment, else Mwm*background and Mwm*activeBackground
- * from ~/.config/mwc/mwmrc, else the Motif defaults. The text is Mwm*foreground,
- * else black or white as Motif picks it, as mwc's titles.
+ * the four line up in mwc's dock. Its colours are mtk's, the same for all of
+ * mwc's clients: the face is Mwm*basicBackground with Mwm*textForeground from
+ * ~/.config/mwc/mwmrc, else #c4c4c4 with black; the border with the keyboard
+ * MWC_ACTIVE, else Mwm*activeBackground, else #2e5a8c.
  *
  * It asks for no server-side decoration and draws only mwm's thin border, which
  * takes the active colour while it has the keyboard, as mwc's frames do.
@@ -242,7 +242,7 @@ int main(int argc, char **argv)
 			fprintf(help ? stdout : stderr, "usage: digitalClock [-v]\n"
 				"Environment: CLOCK_FORMAT (default \"%%H:%%M\"), "
 				"CLOCK_DATE (default \"%%a %%d.%%m.\", empty for none),\n"
-				"MWC_INACTIVE, MWC_ACTIVE.\n");
+				"MWC_ACTIVE.\n");
 		/* A full disk or a closed stdout is no success: fully buffered, the
 		 * write only fails here. */
 		if (fflush(stdout) == EOF || ferror(stdout)) {

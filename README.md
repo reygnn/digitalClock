@@ -49,10 +49,11 @@ It is as wide as its text and grows when the text does, but never shrinks, so th
 dock does not move every minute.
 
 It draws only mwm's thin border, no title bar, buttons or resize handles. The border
-takes the active colour while the clock has the keyboard. The colours are mwc's:
-`MWC_INACTIVE` and `MWC_ACTIVE` from the environment, else `Mwm*background` and
-`Mwm*activeBackground` from the mwmrc, else the Motif defaults. The text is
-`Mwm*foreground`, else black or white as Motif picks it, as mwc does for its titles.
+takes the active colour while the clock has the keyboard. The colours are mtk's, the
+same for all of mwc's clients: the face is `Mwm*basicBackground` with
+`Mwm*textForeground` from the mwmrc, else `#c4c4c4` with black; the border with the
+keyboard `MWC_ACTIVE`, else `Mwm*activeBackground`, else `#2e5a8c`. The text has 4.5:1
+at least.
 
 The display changes on the full second, and at once when the system clock is set or
 the machine resumes.
@@ -73,7 +74,7 @@ With Alt or Super held no key acts.
 |---|---|---|
 | `CLOCK_FORMAT` | `%H:%M` | the time, as for `strftime`, e.g. `%H:%M:%S`; with letters it is sized for their accents and descenders |
 | `CLOCK_DATE` | `%a %d.%m.` | the date; empty for none |
-| `MWC_INACTIVE`, `MWC_ACTIVE` | `#aaaaaa`, `#c6c1aa` | background, border with the keyboard |
+| `MWC_ACTIVE` | `#2e5a8c` | border with the keyboard |
 | `LC_TIME`, `TZ` | | names of days and months, the zone |
 
 
