@@ -1,5 +1,5 @@
 /* input_test.c - input.c: keys through a real xkbcommon keymap and compose table,
- * key repeat, seats, cursor sizes. */
+ * key repeat, seats, cursor sizes, window sizes. */
 #define _GNU_SOURCE
 #include <limits.h>
 #include <stdio.h>
@@ -9,6 +9,15 @@
 
 #include "../../mtk.h"
 #include "unit.h"
+
+/* realloc for input.c, wrapped: it fails while fail_realloc is set. */
+static int fail_realloc;
+void *__real_realloc(void *p, size_t n);
+void *__wrap_realloc(void *p, size_t n);
+void *__wrap_realloc(void *p, size_t n)
+{
+	return fail_realloc ? NULL : __real_realloc(p, n);
+}
 
 /* evdev codes + 8 */
 #define KC_ESC 9
@@ -248,18 +257,41 @@ TEST(seats)
 	struct mtk_seats s = { 0 };
 	unsigned name, ver;
 	CHECK(!mtk_seats_next(&s, &name, &ver));
-	for (unsigned i = 0; i < MTK_MAX_SEATS; i++)
+	for (unsigned i = 0; i < 8; i++)
 		CHECK(mtk_seats_add(&s, 10 + i, i));
-	CHECK(!mtk_seats_add(&s, 99, 1));               /* full */
 	mtk_seats_remove(&s, 10);
 	CHECK(mtk_seats_next(&s, &name, &ver) && name == 11 && ver == 1);
 	mtk_seats_remove(&s, 12345);                    /* not a seat */
-	CHECK_INT(s.n, MTK_MAX_SEATS - 1);
+	CHECK_INT(s.n, 7);
 	mtk_seats_remove(&s, 13);
-	CHECK_INT(s.name[1], 12);
-	CHECK_INT(s.name[2], 14);
+	CHECK_INT(s.at[1].name, 12);
+	CHECK_INT(s.at[2].name, 14);
 	CHECK(mtk_seats_add(&s, 99, 7));
-	CHECK_INT(s.name[s.n - 1], 99);
+	CHECK_INT(s.at[s.n - 1].name, 99);
+	mtk_seats_free(&s);
+
+	/* A ninth seat is kept, and taken once the eight before it went: the
+	 * compositor announces none again. */
+	for (unsigned i = 0; i < 9; i++)
+		CHECK(mtk_seats_add(&s, 10 + i, i));
+	for (unsigned i = 0; i < 8; i++)
+		mtk_seats_remove(&s, 10 + i);
+	CHECK(mtk_seats_next(&s, &name, &ver) && name == 18 && ver == 8);
+	CHECK_INT(s.n, 1);
+	mtk_seats_free(&s);
+	CHECK(!mtk_seats_next(&s, &name, &ver));
+
+	/* Without memory to grow, the seat is not kept and the others stay. */
+	for (unsigned i = 0; i < 4; i++)
+		CHECK(mtk_seats_add(&s, 10 + i, i));
+	fail_realloc = 1;
+	CHECK(!mtk_seats_add(&s, 99, 1));
+	fail_realloc = 0;
+	CHECK_INT(s.n, 4);
+	CHECK(mtk_seats_next(&s, &name, &ver) && name == 10);
+	CHECK(mtk_seats_add(&s, 99, 1));
+	CHECK_INT(s.at[4].name, 99);
+	mtk_seats_free(&s);
 }
 
 TEST(cursor)
@@ -288,6 +320,10 @@ TEST(cursor)
 	CHECK_INT(mtk_buffer_scale(-3), 0);
 	CHECK_INT(mtk_buffer_scale(2), 2);
 	CHECK_INT(mtk_buffer_scale(100), 16);
+}
+
+TEST(size)
+{
 	/* Past what Cairo draws: the largest scale that fits, at least 1. */
 	CHECK_INT(mtk_draw_scale(9000, 120, 4), 3);
 	CHECK_INT(mtk_draw_scale(8191, 120, 4), 4);
@@ -298,6 +334,23 @@ TEST(cursor)
 	/* A pool holds less than 2 GiB: 8192 x 8192 at 3 would be 2.4 GiB. */
 	CHECK_INT(mtk_draw_scale(8192, 8192, 3), 2);
 	CHECK_INT(mtk_draw_scale(8192, 8192, 2), 2);
+	/* A client's size: Cairo's 32767 a side, the width first, then below 2 GiB. */
+	int w = 40000, h = 120;
+	mtk_size_cap(&w, &h);
+	CHECK(w == MTK_CAIRO_MAX && h == 120);
+	w = 300, h = 50000;
+	mtk_size_cap(&w, &h);
+	CHECK(w == 300 && h == MTK_CAIRO_MAX);
+	w = 40000, h = 40000;
+	mtk_size_cap(&w, &h);
+	CHECK(w == MTK_CAIRO_MAX && h == INT32_MAX / 4 / MTK_CAIRO_MAX);
+	w = 30000, h = 30000;
+	mtk_size_cap(&w, &h);
+	CHECK(w == 30000 && h == INT32_MAX / 4 / 30000);
+	CHECK((int64_t)w * 4 * h <= INT32_MAX && mtk_draw_scale(w, h, 1) == 1);
+	w = 8192, h = 8192;
+	mtk_size_cap(&w, &h);
+	CHECK(w == 8192 && h == 8192);
 }
 
 TEST(scroll)
@@ -389,6 +442,7 @@ int main(void)
 	RUN(scroll);
 	RUN(configure_size);
 	RUN(cursor);
+	RUN(size);
 	xkb_state_unref(st);
 	xkb_keymap_unref(map);
 	xkb_context_unref(ctx);

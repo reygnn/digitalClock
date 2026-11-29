@@ -17,7 +17,7 @@
 #include <xkbcommon/xkbcommon.h>
 #include <xkbcommon/xkbcommon-compose.h>
 
-#define MTK_VERSION "0.14.0"
+#define MTK_VERSION "0.18.0"
 
 /* ---- colours (color.c) ---------------------------------------------------- */
 
@@ -94,9 +94,16 @@ struct mtk_theme {
 	 * that is not Motif's) as far as it reads, else black or white; on select
 	 * active.fg as far as it reads. Clients' own faces: mwc draws no list. */
 	struct mtk_shade list, select;
+	/* The current row on a list, the one a frame marks as Motif's location
+	 * cursor: list.bg 30 % towards active.bg, its text as on list. */
+	struct mtk_shade current;
 	/* A field to type in, #f6f6f6, its text as on list: one face on every palette,
 	 * as the clients had it. */
 	struct mtk_shade field;
+	/* Something that wants attention, as an urgent desktop: inactive.bg 70 %
+	 * towards amber #ffa000, its text the better of black and white. mwc has
+	 * the state, not a colour. */
+	struct mtk_shade urgent;
 	uint32_t trough;                /* a scrollbar's, inactive.bg 12 % towards black */
 	uint32_t folder;                /* a folder icon's face, #c9a85c */
 	int has_fg, has_active_fg;      /* textForeground, activeForeground set */
@@ -108,9 +115,9 @@ struct mtk_theme {
 
 void mtk_theme_load(struct mtk_theme *t);
 
-/* list, select, field, trough, folder, dim and err from inactive, active and
- * has_fg, as
- * mtk_theme_load() sets them: for a theme a client makes of its own, in its tests. */
+/* list, select, current, field, urgent, trough, folder, dim and err from inactive,
+ * active and has_fg, as mtk_theme_load() sets them: for a theme a client makes of
+ * its own, in its tests. */
 void mtk_theme_lists(struct mtk_theme *t);
 
 /* ---- drawing (draw.c) ------------------------------------------------------ */
@@ -197,16 +204,22 @@ int mtk_buffer_scale(int factor);
  * compositor. At least 1. */
 int mtk_draw_scale(int w, int h, int s);
 
+/* A size the client sets, *w x *h, held to what scale 1 can draw: at most
+ * MTK_CAIRO_MAX a side, the width first, then the height to keep the buffer below
+ * 2 GiB. */
+void mtk_size_cap(int *w, int *h);
+
 /* The seats the compositor has announced and not removed, oldest first: one is
- * bound, the others wait for it to go. */
-#define MTK_MAX_SEATS 8
+ * bound, the others wait for it to go. As many as are announced: the compositor
+ * does not announce one again. Zeroed to start, mtk_seats_free at the end. */
 struct mtk_seats {
-	unsigned name[MTK_MAX_SEATS], ver[MTK_MAX_SEATS];
-	int n;
+	struct mtk_seat_global { unsigned name, ver; } *at;
+	int n, cap;
 };
 
-/* A seat announced; 0 if the list is full and it is not kept. */
+/* A seat announced; 0 if there is no memory to keep it. */
 int mtk_seats_add(struct mtk_seats *s, unsigned name, unsigned ver);
+void mtk_seats_free(struct mtk_seats *s);
 /* A global removed: dropped if it is a seat in the list. */
 void mtk_seats_remove(struct mtk_seats *s, unsigned name);
 /* The seat to take, the oldest left; 0 if there is none. */
@@ -456,7 +469,7 @@ struct mtk_window_listener {
 struct mtk_window_config {
 	const char *app_id;     /* NULL: the mtk_config's name */
 	const char *title;      /* NULL: the app_id */
-	int width, height;      /* the size until the compositor sets one */
+	int width, height;      /* the size until the compositor sets one, mtk_size_cap */
 	int fixed;              /* always that size: min and max size alike */
 	int min_width, min_height;
 	int server_decoration;  /* ask for mwc's frame with xdg-decoration */
@@ -489,8 +502,8 @@ void mtk_popup_position(const struct mtk_window *popup, int *x, int *y);
 
 /* Paint again, at the next frame. */
 void mtk_window_redraw(struct mtk_window *w);
-/* The client's own size; for a fixed window also its min and max size. While not
- * maximized, fullscreen or tiled it is the free size too. */
+/* The client's own size, held by mtk_size_cap; for a fixed window also its min and
+ * max size. While not maximized, fullscreen or tiled it is the free size too. */
 void mtk_window_set_size(struct mtk_window *w, int width, int height);
 void mtk_window_set_min_size(struct mtk_window *w, int width, int height);
 void mtk_window_set_title(struct mtk_window *w, const char *title);
