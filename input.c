@@ -71,24 +71,36 @@ int mtk_draw_scale(int w, int h, int s)
 	return s;
 }
 
+void mtk_size_cap(int *w, int *h)
+{
+	if (*w > MTK_CAIRO_MAX)
+		*w = MTK_CAIRO_MAX;
+	if (*h > MTK_CAIRO_MAX)
+		*h = MTK_CAIRO_MAX;
+	if (*w > 0 && *h > INT32_MAX / 4 / *w)
+		*h = INT32_MAX / 4 / *w;
+}
+
 int mtk_seats_add(struct mtk_seats *s, unsigned name, unsigned ver)
 {
-	if (s->n == MTK_MAX_SEATS)
-		return 0;
-	s->name[s->n] = name;
-	s->ver[s->n] = ver;
-	s->n++;
+	if (s->n == s->cap) {
+		int cap = s->cap ? 2 * s->cap : 4;
+		struct mtk_seat_global *at = realloc(s->at, (size_t)cap * sizeof *at);
+		if (!at)
+			return 0;
+		s->at = at;
+		s->cap = cap;
+	}
+	s->at[s->n++] = (struct mtk_seat_global){ name, ver };
 	return 1;
 }
 
 void mtk_seats_remove(struct mtk_seats *s, unsigned name)
 {
 	for (int i = 0; i < s->n; i++)
-		if (s->name[i] == name) {
-			for (s->n--; i < s->n; i++) {
-				s->name[i] = s->name[i + 1];
-				s->ver[i] = s->ver[i + 1];
-			}
+		if (s->at[i].name == name) {
+			for (s->n--; i < s->n; i++)
+				s->at[i] = s->at[i + 1];
 			return;
 		}
 }
@@ -97,9 +109,15 @@ int mtk_seats_next(const struct mtk_seats *s, unsigned *name, unsigned *ver)
 {
 	if (!s->n)
 		return 0;
-	*name = s->name[0];
-	*ver = s->ver[0];
+	*name = s->at[0].name;
+	*ver = s->at[0].ver;
 	return 1;
+}
+
+void mtk_seats_free(struct mtk_seats *s)
+{
+	free(s->at);
+	*s = (struct mtk_seats){ 0 };
 }
 
 int mtk_key_quits(xkb_keysym_t ks, unsigned mods)
