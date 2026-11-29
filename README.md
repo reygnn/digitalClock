@@ -82,7 +82,7 @@ With Alt or Super held no key acts.
 
 digitalClock is developed with Claude (Anthropic) as a coding assistant. I set the
 scope and the design and review the changes; Claude writes most of the code and the
-tests. What is open is written down in CAVEATS.
+tests. What is open is written down in BUGS and CAVEATS.
 
 
 ## Testing

@@ -1,6 +1,7 @@
 # Caveats
 
-Limits of digitalClock that are known and left as they are.
+Decisions in digitalClock's code where no clear rule says what is right. What goes
+wrong, in digitalClock or outside it, is in BUGS.md.
 
 
 ## Size
@@ -29,13 +30,6 @@ Digits are centred by the ink of all ten. Fonts with old style figures, whose di
 differ in height, sit a little high.
 
 
-## Drawing
-
-While the window is hidden, it gets no frames and does not draw. Shown again, it may
-show the old time for one frame.
-
-
 ## Input
 
-It keeps the first eight seats the compositor announces. One beyond that is taken
-only if it is announced again after the others went.
+It keeps the first eight seats the compositor announces.
