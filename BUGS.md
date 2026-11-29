@@ -7,15 +7,7 @@ in CAVEATS.md.
 
 ## In digitalClock
 
-### Drawing
-
-While the window is hidden, it gets no frames and does not draw. Shown again, it may
-show the old time for one frame.
-
-### Input
-
-A seat beyond the first eight the compositor announces is taken only if it is
-announced again after the others went.
+None known.
 
 
 ## Outside digitalClock

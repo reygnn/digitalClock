@@ -30,6 +30,7 @@ Digits are centred by the ink of all ten. Fonts with old style figures, whose di
 differ in height, sit a little high.
 
 
-## Input
+## Drawing
 
-It keeps the first eight seats the compositor announces.
+Shown again after being hidden, the window may show the old time for one frame:
+mtk draws only after the compositor's frame callback, see mtk's CAVEATS.md, Windows.
